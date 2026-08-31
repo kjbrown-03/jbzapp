@@ -1,0 +1,22 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 11 n'execute plus les scripts d'installation sans autorisation
+# explicite. Ces quatre-la sont indispensables : Prisma pose ses moteurs
+# de requete, esbuild son binaire natif (sans quoi Vite ne demarre pas).
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  esbuild: true
+  prisma: true
+
+# Baileys (canal OTP WhatsApp gratuit) depend de libsignal-node, publie
+# uniquement sur GitHub. Sans ceci, pnpm refuse l'installation.
+blockExoticSubdeps: false
+
+# Connexion lente : on laisse le temps aux gros paquets d'arriver.
+# (Ces trois reglages vivaient dans .npmrc, que pnpm 11 n'utilise plus
+# pour sa propre configuration : ils y etaient silencieusement ignores.)
+fetchTimeout: 600000
+networkConcurrency: 4

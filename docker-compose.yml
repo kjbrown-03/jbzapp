@@ -1,0 +1,26 @@
+# Postgres de developpement uniquement. En production, Render fournit sa
+# propre base managee (voir render.yaml) : ce fichier n'y sert pas.
+#
+# Port 5433 plutot que 5432, pour la meme raison que 4010 et 5183 :
+# laisser la place a un autre projet qui occuperait le port standard.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: jbzapp-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jbzapp
+      POSTGRES_PASSWORD: jbzapp
+      POSTGRES_DB: jbzapp
+    ports:
+      - '5433:5432'
+    volumes:
+      - jbzapp-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U jbzapp -d jbzapp']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  jbzapp-pgdata:

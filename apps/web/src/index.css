@@ -1,0 +1,85 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-brand: #1fa855;
+  --color-brand-dark: #15803d;
+
+  /* Palette sombre facon WhatsApp */
+  --color-shell: #111b21;
+  --color-panel: #202c33;
+  --color-panel-soft: #2a3942;
+  --color-canvas: #0b141a;
+  --color-bubble-in: #202c33;
+  --color-bubble-out: #005c4b;
+  --color-line: #2f3b43;
+  --color-ink: #e9edef;
+  --color-ink-soft: #8696a0;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-shell);
+  color: var(--color-ink);
+  font-family:
+    'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  overscroll-behavior: none;
+}
+
+/* Trame discrete du fond de conversation, comme le papier peint WhatsApp */
+.chat-canvas {
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(circle at 25% 25%, rgb(255 255 255 / 2.5%) 1px, transparent 0),
+    radial-gradient(circle at 75% 75%, rgb(255 255 255 / 2%) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+/* Queue triangulaire des bulles */
+.bubble-out::after,
+.bubble-in::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 13px;
+}
+.bubble-out::after {
+  right: -8px;
+  background: var(--color-bubble-out);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.bubble-in::after {
+  left: -8px;
+  background: var(--color-bubble-in);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-panel-soft);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Zones sures pour l'affichage installe (encoches, barre gestuelle) */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}

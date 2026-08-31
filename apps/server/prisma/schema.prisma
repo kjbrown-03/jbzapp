@@ -1,0 +1,181 @@
+// JBzapp — schema de donnees
+//
+// Note E2EE : `Message.body` contient aujourd'hui le texte en clair.
+// Le champ `cipher` est deja present pour la phase 10 : on y stockera
+// une enveloppe chiffree par appareil destinataire, et le serveur
+// cessera de lire `body`. Rien d'autre du schema ne bougera.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String   @id @default(cuid())
+  /// Toujours stocke au format E.164 (ex: +2250700000000)
+  phone      String   @unique
+  name       String
+  about      String   @default("Salut ! J'utilise JBzapp.")
+  avatarUrl  String?
+  isOnline   Boolean  @default(false)
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  devices       Device[]
+  contacts      Contact[]          @relation("ContactOwner")
+  contactOf     Contact[]          @relation("ContactTarget")
+  blocksMade    Block[]            @relation("Blocker")
+  blocksAgainst Block[]            @relation("Blocked")
+  participations Participant[]
+  messages      Message[]
+  receipts      Receipt[]
+  pushSubs      PushSubscription[]
+
+  @@index([createdAt])
+}
+
+/// Code a usage unique. On ne stocke que son hash (SHA-256 + pepper).
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  channel    String    @default("console")
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+/// Un appareil = une session. Prepare le multi-device (phase ulterieure).
+model Device {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String   @default("Appareil")
+  platform     String   @default("web")
+  /// Hash SHA-256 du refresh token courant (rotation a chaque refresh).
+  refreshHash  String
+  expiresAt    DateTime
+  lastActiveAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  /// Reserve E2EE : cle publique d'identite de l'appareil.
+  identityKey  String?
+
+  @@index([userId])
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  ownerId   String
+  owner     User     @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  targetId  String
+  target    User     @relation("ContactTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  /// Nom local donne par le proprietaire (comme le carnet d'adresses).
+  alias     String
+  createdAt DateTime @default(now())
+
+  @@unique([ownerId, targetId])
+  @@index([ownerId])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  type      String   @default("direct")
+  title     String?
+  iconUrl   String?
+  /// Pour un direct : "<idA>:<idB>" trie. Garantit un seul DM par paire.
+  dmKey     String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+
+  participants Participant[]
+  messages     Message[]
+
+  @@index([updatedAt])
+}
+
+model Participant {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String       @default("member")
+  joinedAt       DateTime     @default(now())
+  lastReadAt     DateTime?
+  mutedUntil     DateTime?
+  archived       Boolean      @default(false)
+  pinned         Boolean      @default(false)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  /// ULID : trie chronologiquement, genere cote serveur.
+  id             String       @id
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  type           String       @default("text")
+  body           String?
+  /// Reserve E2EE (enveloppes chiffrees JSON).
+  cipher         String?
+  /// JSON libre : media, dimensions, duree, mentions...
+  meta           String?
+  replyToId      String?
+  /// Id genere par le client : rend le renvoi idempotent.
+  clientId       String
+  createdAt      DateTime     @default(now())
+  editedAt       DateTime?
+  deletedAt      DateTime?
+
+  receipts Receipt[]
+
+  @@unique([conversationId, clientId])
+  @@index([conversationId, createdAt])
+}
+
+model Receipt {
+  id          String    @id @default(cuid())
+  messageId   String
+  message     Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveredAt DateTime?
+  readAt      DateTime?
+
+  @@unique([messageId, userId])
+  @@index([userId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}

@@ -1,0 +1,22 @@
+{
+  "name": "jbzapp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.8.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "tunnel": "cloudflared tunnel --url http://localhost:5183",
+    "dev:server": "pnpm --filter @jbzapp/server dev",
+    "dev:web": "pnpm --filter @jbzapp/web dev",
+    "build": "pnpm -r build",
+    "db:push": "pnpm --filter @jbzapp/server db:push",
+    "db:deploy": "pnpm --filter @jbzapp/server db:deploy",
+    "db:studio": "pnpm --filter @jbzapp/server db:studio",
+    "keys:vapid": "pnpm --filter @jbzapp/server keys:vapid",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,51 @@
+# Blueprint Render — un seul service web sert l'API, le WebSocket et le
+# front compile (voir apps/server/src/index.ts). Meme origine partout :
+# rien a configurer cote CORS, et le WebSocket passe par le meme hote.
+services:
+  - type: web
+    name: jbzapp
+    runtime: node
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    # --prod=false : sans cela pnpm saute les devDependencies a cause de
+    # NODE_ENV=production, et le CLI prisma manquerait au build.
+    buildCommand: >-
+      pnpm install --frozen-lockfile --prod=false &&
+      pnpm --filter @jbzapp/server exec prisma generate &&
+      pnpm --filter @jbzapp/server exec prisma migrate deploy &&
+      pnpm --filter @jbzapp/web build
+    startCommand: pnpm --filter @jbzapp/server start
+    envVars:
+      # PORT est injecte par Render et lu tel quel par src/env.ts.
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jbzapp-db
+          property: connectionString
+      # A remplir dans le dashboard avec l'URL publique du service,
+      # ex: https://jbzapp.onrender.com
+      - key: WEB_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_PEPPER
+        generateValue: true
+      # `console` ecrit le code dans les logs Render. Suffisant pour
+      # tester seul ; passer a `telegram` pour de vrais utilisateurs.
+      - key: OTP_PROVIDER
+        value: console
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+
+databases:
+  - name: jbzapp-db
+    plan: free
+    databaseName: jbzapp
+    user: jbzapp
+    region: frankfurt
